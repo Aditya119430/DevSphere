@@ -1,0 +1,73 @@
+1. DevSphere — AI Developer Workspace
+
+This is my strongest recommendation for you.
+
+What it is
+
+A complete developer platform where a user connects GitHub and can:
+
+understand repositories
+search code using natural language
+analyze commits
+review pull requests
+generate documentation
+investigate bugs
+create issues
+generate tests
+monitor CI/CD
+ask AI about the project
+
+GitHub's REST API supports integrations and automation, and GitHub webhooks can push events such as repository activity and pull requests to your backend.
+
+Example
+
+User:
+
+"Show me what changed in the authentication system this week."
+
+Your MERN backend:
+
+GitHub API
+   ↓
+Commits
+   ↓
+Changed Files
+   ↓
+LLM
+   ↓
+AI Summary
+
+Result:
+
+AUTHENTICATION CHANGES
+
+12 commits
+7 files changed
+
+Major changes:
+• JWT refresh flow modified
+• OAuth callback updated
+• Session expiration changed
+
+Potential concern:
+Refresh-token handling changed
+without corresponding test updates.
+Integrations
+GitHub API
+GitHub webhooks
+LLM API
+MCP tools
+email
+Slack/Discord webhook
+code search
+CI/CD status
+Why it stands out
+
+You're not making an AI chatbot.
+
+You're creating a developer product.
+
+MERN: 10/10
+AI: 9/10
+Integrations: 10/10
+Interview value: 10/10

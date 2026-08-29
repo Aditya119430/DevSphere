@@ -1,0 +1,19 @@
+{
+  "name": "devsphere-server",
+  "version": "1.0.0",
+  "description": "DevSphere Backend API Server",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "@octokit/rest": "^21.1.1",
+    "@google/generative-ai": "^0.24.0",
+    "axios": "^1.7.9"
+  }
+}
