@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import api from '../services/api.js';
 
 const LANG_COLORS = {
-  TypeScript: '#3178c6', JavaScript: '#f7df1e', Go: '#00add8',
-  Python: '#3776ab', Shell: '#89e051', HCL: '#5f43e9',
-  YAML: '#cb171e', Dockerfile: '#384d54', Rust: '#ce422b',
+  JavaScript: '#f7df1e', React: '#61dafb', Node: '#339933',
+  Express: '#ffffff', MongoDB: '#13aa52', HTML: '#e34c26',
+  CSS: '#264de4', Dockerfile: '#384d54', YAML: '#cb171e',
 };
 
 export default function RepoHub({ repo }) {

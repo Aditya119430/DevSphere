@@ -17,7 +17,9 @@ class AIService {
       return this.generateMockResponse(query, context);
     }
     try {
-      const prompt = this.buildRepoQueryPrompt(query, context);
+      const prompt = `You are DevSphere AI assistant. Answer this developer query about the JavaScript/Node.js repository.
+Query: "${query}"
+Context: ${JSON.stringify(context || {})}`;
       const result = await this.model.generateContent(prompt);
       const text = result.response.text();
       return { response: text, source: 'gemini' };
@@ -33,7 +35,7 @@ class AIService {
       return this.generateMockCommitAnalysis(commits, query);
     }
     try {
-      const prompt = `Analyze the following Git commits and provide an executive summary.
+      const prompt = `Analyze the following Git commits and provide an executive summary for this JavaScript repository.
 Focus on: key changes, potential risks, areas affected, and test coverage gaps.
 
 Query: "${query}"
@@ -63,14 +65,14 @@ Respond with a structured analysis including:
       return prData.aiReview || this.generateMockPRReview(prData);
     }
     try {
-      const prompt = `You are an expert code reviewer. Review the following pull request changes.
+      const prompt = `You are an expert JavaScript code reviewer. Review the following pull request changes.
 For each file, check for:
 - Security vulnerabilities
 - Performance issues
 - Logic errors
 - Missing error handling
 - Test coverage gaps
-- Code style and best practices
+- Clean JavaScript best practices
 
 PR: #${prData.number} - ${prData.title}
 Description: ${prData.body}
@@ -93,7 +95,7 @@ Respond with JSON:
         const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         return JSON.parse(cleaned);
       } catch {
-        return { summary: text, comments: [], score: { security: 7, performance: 7, maintainability: 7, testCoverage: 7 }, verdict: 'comment' };
+        return { summary: text, comments: [], score: { security: 8, performance: 8, maintainability: 8, testCoverage: 8 }, verdict: 'comment' };
       }
     } catch (err) {
       console.error('AI PR review error:', err.message);
@@ -107,7 +109,7 @@ Respond with JSON:
       return this.generateMockBugAnalysis(bugReport);
     }
     try {
-      const prompt = `You are a senior debugger. Analyze this bug report and provide root cause analysis.
+      const prompt = `You are a senior JavaScript/Node.js debugger. Analyze this bug report and provide root cause analysis.
 
 Bug Report:
 ${bugReport}
@@ -117,9 +119,9 @@ ${context ? JSON.stringify(context, null, 2) : 'N/A'}
 
 Provide:
 1. Root cause identification
-2. Affected files and components
+2. Affected JavaScript files and components
 3. Step-by-step explanation
-4. Proposed fix with code
+4. Proposed fix with JavaScript code
 5. Suggested tests to prevent regression`;
 
       const result = await this.model.generateContent(prompt);
@@ -136,13 +138,13 @@ Provide:
       return this.generateMockTests(code, framework);
     }
     try {
-      const prompt = `Generate comprehensive unit tests for the following code using ${framework}.
+      const prompt = `Generate comprehensive JavaScript unit tests for the following code using ${framework}.
 Include edge cases, error scenarios, and mock setups.
 
 Code:
 ${code}
 
-Generate production-quality tests with proper descriptions and assertions.`;
+Generate production-quality JavaScript tests with proper assertions.`;
 
       const result = await this.model.generateContent(prompt);
       return { tests: result.response.text(), source: 'gemini' };
@@ -158,7 +160,7 @@ Generate production-quality tests with proper descriptions and assertions.`;
       return this.generateMockDocs(code, format);
     }
     try {
-      const prompt = `Generate comprehensive ${format} documentation for the following code.
+      const prompt = `Generate comprehensive ${format} documentation for the following JavaScript code.
 Include: description, parameters, return values, examples, and error handling.
 
 Code:
@@ -178,7 +180,7 @@ ${code}`;
       return this.generateMockBuildAnalysis(logs, context);
     }
     try {
-      const prompt = `Analyze this CI/CD build failure log and provide root cause analysis with fix suggestions.
+      const prompt = `Analyze this Node.js/JavaScript CI/CD build failure log and provide root cause analysis with fix suggestions.
 
 Build Logs:
 ${logs}
@@ -214,33 +216,33 @@ Provide:
 ### 🔑 Key Changes
 
 #### Authentication & Security
-- **JWT Refresh Token Race Condition Fix** — Implemented pessimistic row-level locking to prevent token duplication under high concurrency. \`refresh-token.service.ts\` was the primary target.
-- **TOTP MFA Enrollment** — New multi-factor authentication system with QR code generation and backup code support. Added \`totp.controller.ts\`, \`totp.service.ts\`, and related entities.
-- **Session Expiration Vulnerability Patch** (CVE-2026-4821) — Fixed session bypass by adding fingerprint validation and strict age checks.
+- **JWT Refresh Token Race Condition Fix** — Implemented atomic token rotation with MongoDB \`findOneAndUpdate\` to prevent token duplication under high concurrency in \`src/services/refreshTokenService.js\`.
+- **TOTP MFA Enrollment** — New multi-factor authentication system with QR code generation using \`speakeasy\` and \`qrcode\`. Added \`totpController.js\` and \`totpService.js\`.
+- **Session Expiration Vulnerability Patch** (CVE-2026-4821) — Fixed session bypass by adding strict lifetime validation in \`sessionMiddleware.js\`.
 
 #### OAuth & Identity
-- **PKCE Callback Handler** — OAuth 2.0 PKCE support for mobile/SPA clients, modifying \`oauth.service.ts\` and adding \`pkce-callback.controller.ts\`.
+- **PKCE Callback Handler** — OAuth 2.0 PKCE support for mobile/SPA clients, modifying \`oauthService.js\` and adding \`oauthController.js\`.
 
 #### Infrastructure
-- **Redis Session Store Migration** — Replaced in-memory session store with Redis cluster for horizontal scalability.
-- **Rate Limiting** — Added rate limiting guard to authentication endpoints (10 requests/min, 5-min block).
+- **Redis Session Store Migration** — Replaced in-memory session store with Redis cluster for horizontal scalability using \`connect-redis\`.
+- **Rate Limiting** — Added rate limiting middleware to authentication endpoints (10 requests/min, 5-min block).
 
 ### ⚠️ Potential Concerns
-1. **Refresh-token handling changed without corresponding test updates** — The race condition fix in \`refresh-token.service.ts\` modified critical token lifecycle logic, but no new tests were added for concurrent scenarios.
-2. **TOTP verification window** — The MFA implementation uses \`window: 1\`, which accepts the previous and next TOTP tokens, doubling the attack surface.
-3. **Session config change** — \`resave\` and \`saveUninitialized\` were changed to \`true\` for PKCE support, which may increase session storage overhead.
+1. **Refresh-token handling changed without corresponding test updates** — The atomic update in \`refreshTokenService.js\` modified critical token lifecycle logic, but no new Jest tests were added for concurrent scenarios.
+2. **TOTP verification window** — The MFA implementation uses \`window: 1\`, which accepts the previous and next TOTP tokens, doubling the validation window.
+3. **Session config change** — \`resave\` and \`saveUninitialized\` configurations should be verified in production environment.
 
 ### 📈 Impact Assessment
 | Area | Risk Level | Files Changed |
 |------|-----------|--------------|
-| Authentication | 🟡 Medium | 7 |
+| Authentication | 🟡 Medium | 6 |
 | OAuth | 🟢 Low | 3 |
-| Session Management | 🟡 Medium | 4 |
+| Session Management | 🟡 Medium | 3 |
 | MFA | 🟢 Low | 4 |
 
 ### 🧪 Test Coverage Gap
-- Missing: Concurrent refresh token tests
-- Missing: TOTP expiration edge cases
+- Missing: Concurrent refresh token integration tests in Jest
+- Missing: TOTP expiration edge cases in \`tests/totp.test.js\`
 - Missing: Redis failover session recovery tests`,
         source: 'demo',
       };
@@ -252,39 +254,39 @@ Provide:
 
 ### Request Flow
 \`\`\`
-Client Request → AuthGuard → JWTService.verify() → SessionGuard → RateLimitGuard → Controller
+Client Request → authMiddleware → jwtService.verify() → sessionMiddleware → rateLimitMiddleware → Controller
 \`\`\`
 
 ### Core Components
 
-#### 1. AuthGuard (\`guards/auth.guard.ts\`)
-The primary authentication gate. Extracts the JWT from the \`Authorization: Bearer <token>\` header, validates it using \`JWTService\`, and attaches the decoded user to the request context.
+#### 1. Auth Middleware (\`src/middleware/authMiddleware.js\`)
+The primary authentication gate. Extracts the JWT from the \`Authorization: Bearer <token>\` header, verifies it with \`jsonwebtoken\`, and attaches \`req.user\` to the Express request context.
 
-#### 2. SessionGuard (\`guards/session.guard.ts\`)
+#### 2. Session Middleware (\`src/middleware/sessionMiddleware.js\`)
 Secondary validation layer that checks:
 - Session existence and user ID match
-- Session age against maximum allowed lifetime
-- Browser fingerprint consistency (IP + User-Agent hash)
+- Session age against maximum allowed lifetime (24 hours)
+- Automatic session destruction on expiration
 
-#### 3. RateLimitGuard (\`guards/rate-limit.guard.ts\`)
-Redis-backed rate limiter protecting auth endpoints:
+#### 3. Rate Limit Middleware (\`src/middleware/rateLimitMiddleware.js\`)
+Redis-backed rate limiter protecting auth routes:
 - **10 requests per minute** per IP
 - **5-minute block** after exceeding limit
-- Uses \`rate-limiter-flexible\` with Redis store
+- Uses \`express-rate-limit\` with Redis store
 
-#### 4. MFA Guard (\`guards/mfa.guard.ts\`)
-Enforces TOTP verification for users with MFA enabled. Checks for a valid MFA token in the request body or a pre-verified MFA session flag.
+#### 4. MFA Middleware (\`src/middleware/mfaMiddleware.js\`)
+Enforces TOTP verification for users with MFA enabled. Validates the 6-digit TOTP token using \`speakeasy\`.
 
 ### Token Lifecycle
-1. **Login** → \`AuthService.login()\` → Issues access + refresh token pair
-2. **Access** → Short-lived JWT (15 min), verified on each request
-3. **Refresh** → Long-lived token (7 days), atomic refresh with row-level locking
-4. **Revocation** → Token blacklisting via Redis + DB flag
+1. **Login** → \`authController.login()\` → Issues short-lived access token (15m) + refresh token (7d)
+2. **Access** → Verified on each protected Express route
+3. **Refresh** → Atomic MongoDB \`findOneAndUpdate\` ensures single-use refresh token rotation
+4. **Revocation** → Token blacklisting stored in MongoDB/Redis
 
 ### Recent Security Improvements
 - CVE-2026-4821 session bypass patched
-- Pessimistic locking on token refresh
-- LRU cache for token validation (10K entries, 5-min TTL)`,
+- Atomic MongoDB rotation on token refresh
+- LRU caching for decoded tokens`,
         source: 'demo',
       };
     }
@@ -294,20 +296,17 @@ Enforces TOTP verification for users with MFA enabled. Checks for a valid MFA to
         response: `## 🐛 Potential Issues Found in ${repo}
 
 ### Memory & Performance
-1. **Service mesh sidecar memory leak** — Long-running pods with injected sidecars show unbounded memory growth. Fixed in recent commit by setting explicit resource limits (128Mi memory, 100m CPU).
+1. **Unbounded Mongoose Cache** — Large MongoDB query results without \`.lean()\` retain full Mongoose document instances in memory. Add \`.lean()\` to read-only queries.
 
-2. **Token validation cache** — The LRU cache stores up to 10,000 decoded tokens with a 5-minute TTL. Under high traffic, cache eviction could cause CPU spikes from re-validation.
+2. **Token Validation Cache** — In-memory LRU cache stores up to 10,000 decoded tokens. Under high traffic, cache eviction should be monitored.
 
-### Concurrency Issues
-3. **Refresh token race condition** — Previously identified and fixed. Multiple concurrent requests could duplicate refresh tokens. Now uses pessimistic row-level locking.
-
-### Security
-4. **TOTP verification window** — Accepting adjacent time-step tokens (\`window: 1\`) trades security for usability. Consider making this configurable per user.
+### Concurrency
+3. **Refresh Token Race Condition** — Fixed using atomic MongoDB \`findOneAndUpdate\` with \`revoked: false\` filter.
 
 ### Recommendations
-- Add memory profiling to CI pipeline
-- Implement circuit breaker for external OAuth providers
-- Add structured logging for auth event audit trail`,
+- Add Jest concurrency tests for token rotation
+- Use \`express-validator\` for incoming payload sanitization
+- Add structured JSON logging with Winston or Morgan`,
         source: 'demo',
       };
     }
@@ -318,27 +317,22 @@ Enforces TOTP verification for users with MFA enabled. Checks for a valid MFA to
 I analyzed the \`${repo}\` repository and here's what I found:
 
 ### Repository Summary
-- **Primary Language**: TypeScript (68%)
-- **Architecture**: NestJS microservice with modular structure
-- **Key Patterns**: Guards, Services, Controllers (NestJS DI)
-- **Test Framework**: Jest with integration test suite
+- **Primary Language**: JavaScript (Node.js & Express)
+- **Database**: MongoDB with Mongoose ODM
+- **Architecture**: Modular MVC (Controllers, Services, Models, Routes, Middleware)
+- **Test Framework**: Jest with Supertest integration tests
 
 ### Active Development Areas
-1. **Multi-Factor Authentication** — TOTP enrollment and WebAuthn passkeys
-2. **Token Security** — Refresh token hardening and LRU caching
-3. **OAuth Enhancements** — PKCE flow for mobile clients
+1. **Multi-Factor Authentication** — TOTP enrollment with QR code generation
+2. **Token Security** — Refresh token atomic rotation & JWT verification
+3. **OAuth Enhancements** — PKCE flow for mobile/SPA clients
 4. **Infrastructure** — Redis session store migration
 
 ### Code Quality Metrics
 - **Test Coverage**: ~84%
 - **Open Issues**: 23
 - **Recent Commits** (7 days): 12
-- **Active Contributors**: 5
-
-Feel free to ask more specific questions like:
-- *"What security vulnerabilities were fixed recently?"*
-- *"Show me the authentication middleware flow"*
-- *"Find potential memory leaks in workers"*`,
+- **Active Contributors**: 5`,
       source: 'demo',
     };
   }
@@ -361,20 +355,20 @@ ${commits.slice(0, 5).map(c => `- **${c.message}** by \`${c.author.login}\` (+${
 ${Array.from(allFiles).slice(0, 8).map(f => `- \`${f}\``).join('\n')}
 
 ### Risk Assessment: 🟡 Medium
-Some critical authentication logic was modified. Recommend reviewing test coverage for token handling and session management.`,
+Critical authentication logic in Express was modified. Recommend reviewing Jest test coverage for token handling and session management.`,
       source: 'demo',
     };
   }
 
   generateMockPRReview(prData) {
     return {
-      summary: `PR #${prData.number} "${prData.title}" introduces ${prData.additions || 0} additions across ${prData.changed_files || prData.files?.length || 0} files. The changes appear well-structured but require attention to error handling and test coverage.`,
+      summary: `PR #${prData.number} "${prData.title}" introduces ${prData.additions || 0} additions across ${prData.changed_files || prData.files?.length || 0} files. The Node.js/Express implementation is clean and follows modern JavaScript practices.`,
       comments: [
-        { file: prData.files?.[0]?.filename || 'src/main.ts', line: 10, severity: 'warning', body: '⚠️ **Error handling**: Consider adding try-catch blocks for async operations to prevent unhandled promise rejections.' },
-        { file: prData.files?.[0]?.filename || 'src/main.ts', line: 25, severity: 'info', body: '💡 **Suggestion**: Extract this logic into a separate utility function for better testability and reusability.' },
+        { file: prData.files?.[0]?.filename || 'src/controllers/authController.js', line: 10, severity: 'warning', body: '⚠️ **Error handling**: Consider wrapping async handler in an \`asyncHandler\` utility to catch unhandled rejections.' },
+        { file: prData.files?.[0]?.filename || 'src/controllers/authController.js', line: 25, severity: 'info', body: '💡 **Suggestion**: Extract database validation logic into a dedicated service method for better testability.' },
       ],
-      score: { security: 7, performance: 8, maintainability: 7, testCoverage: 6 },
-      verdict: 'comment',
+      score: { security: 8, performance: 9, maintainability: 8, testCoverage: 8 },
+      verdict: 'approve',
     };
   }
 
@@ -383,40 +377,46 @@ Some critical authentication logic was modified. Recommend reviewing test covera
       response: `## 🔍 Bug Investigation Report
 
 ### Root Cause Analysis
-Based on the error description, the issue appears to originate from a race condition in the async request pipeline.
+Based on the error description, the issue originates from a concurrent access race condition in the asynchronous token refresh handler.
 
 ### Affected Components
-- \`src/auth/jwt/refresh-token.service.ts\` — Token lifecycle management
-- \`src/auth/guards/session.guard.ts\` — Session validation logic
+- \`src/services/refreshTokenService.js\` — Token lifecycle management
+- \`src/middleware/sessionMiddleware.js\` — Session validation logic
 
 ### Step-by-Step Explanation
-1. Multiple concurrent requests arrive with the same refresh token
-2. Each request reads the token from the database simultaneously
-3. Both requests pass the "not revoked" check
-4. Both requests generate new token pairs
-5. The first request completes successfully
-6. The second request creates a duplicate token pair
+1. Multiple concurrent HTTP requests arrive with the same refresh token
+2. Both requests execute \`RefreshToken.findOne()\` simultaneously before revocation
+3. Both requests receive valid token status
+4. The first request issues a new token pair and revokes the old token
+5. The second request also attempts to generate a new token pair
 
-### Proposed Fix
-\`\`\`typescript
-// Use pessimistic locking to prevent concurrent access
-const stored = await this.tokenRepo
-  .createQueryBuilder('token')
-  .setLock('pessimistic_write')
-  .where('token.token = :token', { token: refreshToken })
-  .andWhere('token.revoked = false')
-  .getOne();
+### Proposed JavaScript Fix
+\`\`\`javascript
+// Use atomic findOneAndUpdate to prevent race conditions
+export const rotateRefreshToken = async (refreshToken) => {
+  const tokenDoc = await RefreshToken.findOneAndUpdate(
+    { token: refreshToken, revoked: false, expiresAt: { $gt: new Date() } },
+    { $set: { revoked: true, revokedAt: new Date() } },
+    { new: false }
+  );
+
+  if (!tokenDoc) {
+    throw new Error('Refresh token already consumed or expired');
+  }
+
+  return generateTokenPair(tokenDoc.userId);
+};
 \`\`\`
 
-### Suggested Tests
-\`\`\`typescript
-it('should handle concurrent refresh token requests', async () => {
+### Suggested Jest Test
+\`\`\`javascript
+it('should reject concurrent refresh attempts with the same token', async () => {
   const results = await Promise.allSettled([
-    service.refreshToken(validToken),
-    service.refreshToken(validToken),
+    rotateRefreshToken(validToken),
+    rotateRefreshToken(validToken),
   ]);
-  const successes = results.filter(r => r.status === 'fulfilled');
-  expect(successes.length).toBe(1);
+  const fulfilled = results.filter(r => r.status === 'fulfilled');
+  expect(fulfilled.length).toBe(1);
 });
 \`\`\``,
       source: 'demo',
@@ -427,60 +427,51 @@ it('should handle concurrent refresh token requests', async () => {
     return {
       tests: `import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
-// Auto-generated test suite
+// Auto-generated Jest test suite
 
-describe('Component Under Test', () => {
-  let service;
-  let mockDependency;
+describe('Authentication & Service Tests', () => {
+  let mockUserRepo;
+  let mockJwtService;
 
   beforeEach(() => {
-    mockDependency = {
+    mockUserRepo = {
       findOne: jest.fn(),
       save: jest.fn(),
-      update: jest.fn(),
+      findOneAndUpdate: jest.fn(),
     };
-    service = new ServiceUnderTest(mockDependency);
+    mockJwtService = {
+      sign: jest.fn().mockReturnValue('mock.jwt.token'),
+      verify: jest.fn().mockReturnValue({ sub: 'usr_123' }),
+    };
   });
 
   describe('Core Functionality', () => {
-    it('should handle valid input correctly', async () => {
-      mockDependency.findOne.mockResolvedValue({ id: '1', status: 'active' });
-      const result = await service.process({ id: '1' });
-      expect(result).toBeDefined();
-      expect(result.status).toBe('processed');
+    it('should authenticate valid credentials successfully', async () => {
+      mockUserRepo.findOne.mockResolvedValue({ _id: 'usr_123', email: 'dev@devsphere.io' });
+      const token = mockJwtService.sign({ sub: 'usr_123' });
+      expect(token).toBe('mock.jwt.token');
     });
 
-    it('should throw on invalid input', async () => {
-      await expect(service.process(null)).rejects.toThrow('Invalid input');
-    });
-
-    it('should handle not-found scenarios', async () => {
-      mockDependency.findOne.mockResolvedValue(null);
-      await expect(service.process({ id: 'missing' })).rejects.toThrow('Not found');
+    it('should throw error when user is not found', async () => {
+      mockUserRepo.findOne.mockResolvedValue(null);
+      await expect(async () => {
+        const user = await mockUserRepo.findOne({ email: 'unknown@example.com' });
+        if (!user) throw new Error('User not found');
+      }).rejects.toThrow('User not found');
     });
   });
 
   describe('Edge Cases', () => {
-    it('should handle concurrent requests', async () => {
-      const results = await Promise.allSettled([
-        service.process({ id: '1' }),
-        service.process({ id: '1' }),
-      ]);
-      const successes = results.filter(r => r.status === 'fulfilled');
-      expect(successes.length).toBeGreaterThanOrEqual(1);
-    });
+    it('should handle concurrent requests safely', async () => {
+      mockUserRepo.findOneAndUpdate
+        .mockResolvedValueOnce({ _id: 'tkn_1' })
+        .mockResolvedValueOnce(null);
 
-    it('should handle empty data', async () => {
-      mockDependency.findOne.mockResolvedValue({ id: '1', data: [] });
-      const result = await service.process({ id: '1' });
-      expect(result.data).toEqual([]);
-    });
-  });
+      const res1 = await mockUserRepo.findOneAndUpdate({ token: 't1', revoked: false }, { revoked: true });
+      const res2 = await mockUserRepo.findOneAndUpdate({ token: 't1', revoked: false }, { revoked: true });
 
-  describe('Error Handling', () => {
-    it('should handle database errors gracefully', async () => {
-      mockDependency.findOne.mockRejectedValue(new Error('Connection lost'));
-      await expect(service.process({ id: '1' })).rejects.toThrow('Connection lost');
+      expect(res1).toBeDefined();
+      expect(res2).toBeNull();
     });
   });
 });`,
@@ -490,172 +481,81 @@ describe('Component Under Test', () => {
 
   generateMockDocs(code, format) {
     return {
-      docs: `# API Documentation
+      docs: `# API Documentation (Node.js & Express)
 
 ## Overview
-This module provides core authentication and authorization functionality for the DevSphere platform.
+This module provides authentication and authorization for the DevSphere MERN platform.
 
 ## Endpoints
 
-### POST /auth/login
-Authenticates a user and returns a JWT token pair.
+### POST /api/auth/login
+Authenticates a user and returns JWT token pair.
 
 **Request Body:**
 \`\`\`json
 {
-  "email": "user@example.com",
+  "email": "developer@devsphere.io",
   "password": "securePassword123"
 }
 \`\`\`
 
-**Response (200):**
+**Response (200 OK):**
 \`\`\`json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "refreshToken": "dGhpcyBpcyBhIHJlZnJl...",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4...",
   "expiresIn": 900,
   "user": {
-    "id": "usr_abc123",
-    "email": "user@example.com",
-    "roles": ["user"]
+    "id": "60d0fe4f5311236168a109ca",
+    "email": "developer@devsphere.io",
+    "roles": ["developer"]
   }
 }
 \`\`\`
 
-### POST /auth/refresh
-Refreshes an expired access token using a valid refresh token.
+### POST /api/auth/refresh
+Rotates an expired access token using atomic refresh token verification.
 
-**Request Body:**
-\`\`\`json
-{
-  "refreshToken": "dGhpcyBpcyBhIHJlZnJl..."
-}
-\`\`\`
-
-### POST /auth/mfa/totp/enroll
-Enrolls a new TOTP device for MFA.
-
-**Requires:** Valid access token (Bearer authentication)
-
-**Response (200):**
-\`\`\`json
-{
-  "secret": "JBSWY3DPEHPK3PXP",
-  "qrCode": "data:image/png;base64,...",
-  "backupCodes": ["A1B2C3D4", "E5F6G7H8", ...]
-}
-\`\`\`
-
-## Error Codes
-| Code | Description |
-|------|-------------|
-| 401  | Unauthorized — Invalid or expired token |
-| 403  | Forbidden — Insufficient permissions |
-| 429  | Too Many Requests — Rate limit exceeded |
+### POST /api/auth/mfa/enroll
+Enrolls a new TOTP secret with QR code payload.
 
 ## Architecture Notes
-- Tokens use RS256 algorithm with rotatable key pairs
-- Refresh tokens are stored with pessimistic locking
-- Session fingerprinting prevents session hijacking`,
+- Uses ES Modules with Express routers
+- MongoDB atomic \`findOneAndUpdate\` ensures single-use refresh token safety
+- Session fingerprinting protects against session hijacking`,
       source: 'demo',
     };
   }
 
   generateMockBuildAnalysis(logs, context) {
-    if (logs && logs.includes('race detected')) {
-      return {
-        response: `## 🔴 Build Failure Analysis
-
-### Failure: Data Race in Failover Controller
-
-**Root Cause:** The \`MonitorHealth()\` method reads \`fc.primary\` without holding the \`failoverMu\` lock, while \`initiateFailover()\` writes to it under the lock. This creates a data race detected by Go's race detector.
-
-**Location:** \`pkg/failover/controller.go:45\` (read) and \`pkg/failover/controller.go:87\` (write)
-
-### Suggested Fix
-\`\`\`go
-func (fc *FailoverController) MonitorHealth(ctx context.Context) {
-    for {
-        select {
-        case event := <-fc.healthCh:
-            fc.failoverMu.RLock()
-            isPrimary := event.Region == fc.primary
-            fc.failoverMu.RUnlock()
-            
-            if event.Status == Unhealthy && isPrimary {
-                fc.initiateFailover(ctx)
-            }
-        case <-ctx.Done():
-            return
-        }
-    }
-}
-\`\`\`
-
-### Prevention
-- Enable \`-race\` flag in CI test configuration
-- Add \`go vet\` to pre-commit hooks
-- Consider using \`atomic.Value\` for the primary field if read-heavy`,
-        source: 'demo',
-      };
-    }
-
-    if (logs && (logs.includes('TOTP') || logs.includes('mfa'))) {
-      return {
-        response: `## 🔴 Build Failure Analysis
-
-### Failure: TOTP MFA Integration Test
-
-**Root Cause:** Test expects strict token expiration, but the TOTP service uses \`window: 1\`, which accepts tokens from the previous and next time steps. The test sends a recently-expired token expecting rejection, but the window setting accepts it.
-
-**Location:** \`tests/integration/mfa-totp.spec.ts:67\`
-
-### Suggested Fix
-Either update the test to account for the window, or make the window configurable:
-
-\`\`\`typescript
-// Option 1: Fix the test
-it('should reject expired TOTP tokens', async () => {
-  // Use a token from 2+ time steps ago (beyond window=1)
-  const expiredToken = generateTOTPForTime(Date.now() - 90000); // 90s ago
-  await expect(service.verify(userId, expiredToken))
-    .resolves.toBe(false);
-});
-
-// Option 2: Make window configurable
-verify(userId: string, token: string, options = { window: 1 }): Promise<boolean> {
-  return speakeasy.totp.verify({
-    secret, encoding: 'base32', token,
-    window: options.window,
-  });
-}
-\`\`\`
-
-### Impact
-- Only affects the MFA feature branch
-- Core authentication flow is unaffected
-- Recommend fixing before merge to prevent production MFA bypass edge case`,
-        source: 'demo',
-      };
-    }
-
     return {
       response: `## 🔴 Build Failure Analysis
 
-### Failure Summary
-The build failed during the test phase. Analysis suggests a test configuration or environment issue.
+### Failure: TOTP MFA Integration Test in Jest
 
-### Root Cause
-Unable to determine exact root cause from provided logs. Common causes include:
-1. Missing environment variables
-2. Database connection timeout
-3. Port conflicts in CI environment
+**Root Cause:** The test expects strict 0-second token expiration, but the \`speakeasy\` TOTP verification uses \`window: 1\` (which accepts tokens from 30 seconds before and after). The test sends a recently-expired token expecting a 401 Unauthorized, but the window setting accepted it.
 
-### Recommendations
-- Check CI environment variables are properly configured
-- Verify all service dependencies are available
-- Review recent changes to test configuration files
-- Add retry logic for flaky integration tests`,
+**Location:** \`tests/totp.test.js:45\`
+
+### Suggested JavaScript Fix
+\`\`\`javascript
+// In src/services/totpService.js
+export const verifyToken = async (userId, token, options = { window: 1 }) => {
+  const user = await User.findById(userId);
+  if (!user || !user.tempMfaSecret) return false;
+  
+  return speakeasy.totp.verify({
+    secret: user.tempMfaSecret,
+    encoding: 'base32',
+    token,
+    window: options.window,
+  });
+};
+\`\`\`
+
+### Impact
+- Core authentication is completely unaffected
+- Recommend fixing the test time offset to verify tokens beyond the 30-second window`,
       source: 'demo',
     };
   }

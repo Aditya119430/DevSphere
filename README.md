@@ -102,10 +102,10 @@ npm run dev
 
 ## ⚙️ Configuration & Live Mode
 
-DevSphere runs out-of-the-box in **Demo Mode** with 3 realistic enterprise repositories:
-- `auth-service` (TypeScript / NestJS)
-- `payment-gateway` (JavaScript / Node.js)
-- `cloud-orchestrator` (Go / Kubernetes)
+DevSphere runs out-of-the-box in **Demo Mode** with 3 realistic enterprise JavaScript / MERN microservices:
+- `auth-service` (JavaScript / Node.js / Express / MongoDB)
+- `payment-gateway` (JavaScript / Express / Stripe)
+- `ecommerce-api` (JavaScript / MERN / Redis)
 
 To connect your live accounts, click **⚙ Settings** in the top-right navbar:
 - **GitHub Token**: Personal Access Token (`repo`, `read:org` scopes).

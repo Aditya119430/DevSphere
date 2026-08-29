@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 
 const LANG_COLORS = {
-  TypeScript: '#3178c6',
   JavaScript: '#f7df1e',
-  Go: '#00add8',
-  Python: '#3776ab',
-  Rust: '#ce422b',
-  Ruby: '#cc342d',
+  React: '#61dafb',
+  Node: '#339933',
+  Express: '#ffffff',
+  MongoDB: '#13aa52',
 };
 
 export default function Navbar({ repos, activeRepo, onRepoChange, onSettingsClick, serviceStatus }) {

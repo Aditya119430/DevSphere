@@ -1359,13 +1359,13 @@ html, body {
 }
 
 /* ─── Language Colors ────────────────────────────────────────────── */
-.lang-typescript { background: #3178c6; }
 .lang-javascript { background: #f7df1e; color: #000 !important; }
-.lang-go { background: #00add8; }
+.lang-react { background: #61dafb; color: #000 !important; }
+.lang-node { background: #339933; }
+.lang-mongodb { background: #13aa52; }
 .lang-python { background: #3776ab; }
-.lang-rust { background: #ce422b; }
-.lang-ruby { background: #cc342d; }
-.lang-java { background: #ed8b00; }
+.lang-html { background: #e34c26; }
+.lang-css { background: #264de4; }
 .lang-shell { background: #89e051; }
 
 /* ─── Language Bar ───────────────────────────────────────────────── */
