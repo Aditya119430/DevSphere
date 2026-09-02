@@ -23,6 +23,7 @@ const api = {
   getRepos: () => request('/repos'),
   getRepoDetails: (owner, repo) => request(`/repos/${owner}/${repo}`),
   getFileTree: (owner, repo) => request(`/repos/${owner}/${repo}/tree`),
+  getFileContent: (repo, path, owner) => request(owner ? `/repos/${owner}/${repo}/content?path=${encodeURIComponent(path)}` : `/repos/${repo}/content?path=${encodeURIComponent(path)}`),
   createIssue: (repo, issueData) => request(`/repos/${repo}/issues`, { method: 'POST', body: JSON.stringify(issueData) }),
   exportPatch: (repo, patchData) => request(`/repos/${repo}/export-patch`, { method: 'POST', body: JSON.stringify(patchData) }),
 
@@ -37,7 +38,9 @@ const api = {
   getPRFiles: (repo, number) => request(`/prs/${repo}/${number}/files`),
   reviewPR: (prData) => request('/prs/review', { method: 'POST', body: JSON.stringify({ prData }) }),
 
-  // AI
+  // AI & Code Search
+  searchCode: (query, repo, mode = 'semantic', fileType = '') =>
+    request('/ai/search-code', { method: 'POST', body: JSON.stringify({ query, repo, mode, fileType }) }),
   queryAI: (query, repo) => request('/ai/query', { method: 'POST', body: JSON.stringify({ query, repo }) }),
   analyzeCommits: (commits, query) => request('/ai/analyze-commits', { method: 'POST', body: JSON.stringify({ commits, query }) }),
   investigateBug: (bugReport, repo) => request('/ai/investigate-bug', { method: 'POST', body: JSON.stringify({ bugReport, repo }) }),

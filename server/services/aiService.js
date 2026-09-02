@@ -560,6 +560,101 @@ export const verifyToken = async (userId, token, options = { window: 1 }) => {
     };
   }
 
+  // ─── Semantic Code Search ───
+  async searchCodeSemantic(query, repo, candidates = [], options = {}) {
+    if (!this.isLive) {
+      return this.generateMockCodeSearchResults(query, repo, candidates, options);
+    }
+
+    try {
+      const prompt = `You are DevSphere's Semantic Code Search Engine for JavaScript/Node.js repositories.
+A developer entered this query: "${query}" in repository "${repo}".
+
+Analyze these candidate files and snippets:
+${candidates.slice(0, 6).map((c, i) => `[Candidate ${i + 1}]
+File: ${c.file}
+Line ${c.lineStart}-${c.lineEnd}:
+${c.snippet}`).join('\n\n')}
+
+Return a JSON response evaluating how each file answers the developer query:
+{
+  "summary": "Brief 1-sentence synthesis of findings for query",
+  "results": [
+    {
+      "file": "path/to/file.js",
+      "relevance": 95,
+      "keySymbols": ["functionOrClassName"],
+      "explanation": "Clear 1-2 sentence explanation of why this file answers the query and its architectural role."
+    }
+  ]
+}`;
+
+      const result = await this.model.generateContent(prompt);
+      const text = result.response.text();
+      const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+
+      // Merge AI explanations into candidates
+      const merged = candidates.map(c => {
+        const aiMatch = (parsed.results || []).find(r => r.file === c.file);
+        return {
+          ...c,
+          relevance: aiMatch?.relevance || c.relevance || 85,
+          explanation: aiMatch?.explanation || `Matches terms for "${query}" in ${c.file}`,
+          keySymbols: aiMatch?.keySymbols || [],
+          source: 'gemini',
+        };
+      });
+
+      return {
+        query,
+        repo,
+        summary: parsed.summary || `Found ${merged.length} matching files for "${query}"`,
+        results: merged,
+        source: 'gemini',
+      };
+    } catch (err) {
+      console.error('AI semantic search error:', err.message);
+      return this.generateMockCodeSearchResults(query, repo, candidates, options);
+    }
+  }
+
+  generateMockCodeSearchResults(query, repo, candidates = [], options = {}) {
+    const explanations = {
+      'src/services/jwtService.js': 'Handles JWT signing and verification, configuring the 15-minute access token and 7-day refresh token lifecycles.',
+      'src/services/refreshTokenService.js': 'Performs atomic token rotation using MongoDB findOneAndUpdate, mitigating concurrency race conditions and token replay attacks.',
+      'src/services/totpService.js': 'RFC 6238 TOTP multi-factor authentication service utilizing Speakeasy and QR code generation for user onboarding.',
+      'src/controllers/totpController.js': 'Express controller orchestrating the two-step TOTP MFA enrollment and token verification flow.',
+      'src/middleware/authMiddleware.js': 'Express authentication middleware parsing HTTP Bearer tokens and validating role permissions.',
+      'src/middleware/rateLimitMiddleware.js': 'Custom sliding window rate limiter safeguarding sensitive login and MFA verification endpoints.',
+      'src/models/User.js': 'Mongoose user model schema storing email, bcrypt password hash, role assignments, and encrypted MFA secrets.',
+      'src/models/RefreshToken.js': 'Mongoose schema maintaining hashed refresh tokens, revocation flags, and automatic TTL index expiration.',
+      'src/services/stripeService.js': 'Stripe payment processing module utilizing Payment Intents v2 with 3D Secure verification and refunds.',
+      'src/services/webhookHandler.js': 'Stripe webhook receiver with raw payload signature verification and asynchronous database updates.',
+      'src/services/inventoryService.js': 'Distributed inventory reservation system backed by Redis Redlock with automatic lock expiration.',
+      'src/config/db.js': 'Mongoose database connector establishing high-concurrency connection pooling to MongoDB.',
+    };
+
+    const enriched = candidates.map(c => {
+      const predefinedExplanation = explanations[c.file];
+      const explanation = predefinedExplanation || `Contains logic matching "${query}" in ${c.file}.`;
+      return {
+        ...c,
+        explanation,
+        keySymbols: [c.file.split('/').pop().replace(/\.[^.]+$/, '')],
+        source: 'demo',
+      };
+    });
+
+    return {
+      query,
+      repo,
+      summary: `Found ${enriched.length} relevant code location${enriched.length === 1 ? '' : 's'} in ${repo}`,
+      results: enriched,
+      source: 'demo',
+    };
+  }
+
   updateApiKey(apiKey) {
     this.apiKey = apiKey;
     this.genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;

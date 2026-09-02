@@ -40,42 +40,48 @@
 - Example: *"What changed in authentication this week?"* generates an executive summary of commits, modified files, potential security risks, and test coverage gaps.
 - Powered by Google Gemini 2.0 with fallback demo intelligence.
 
-### 3. 📝 Interactive Commit Timeline & Diff Analyzer
+### 3. 🔎 Natural Language & Semantic Code Search
+- Query codebase logic using natural language (e.g. *"Where is JWT token expiration configured?"*, *"Find Stripe webhook signature verification"*, *"Show Redis distributed lock"*).
+- **3 Dynamic Search Modes**: `Semantic AI` (conceptual semantic mapping), `Exact / Regex` (pattern match), and `Symbols` (functions, classes & exports).
+- **AI Explanations**: Gemini synthesizes *why* each file answers the query and details its architectural role.
+- **Interactive Code Viewer**: Line numbers, target line highlight, relevance score badges (65-99%), 1-click snippet copy, and file path copy.
+
+### 4. 📝 Interactive Commit Timeline & Diff Analyzer
 - Chronological commit feed with author avatars, commit SHA, and change stats.
 - Multi-file syntax-highlighted diff viewer with colored additions (`+`) and deletions (`-`).
 
-### 4. 🔍 Autonomous AI Pull Request & Code Reviewer
+### 5. 🔍 Autonomous AI Pull Request & Code Reviewer
 - Multi-file PR inspection with line-by-line diffs.
 - Automated severity ratings across **Security, Performance, Maintainability, and Test Coverage**.
 - Inline review comments highlighting potential bugs, security gaps, and suggested optimizations.
 - **📋 1-Click File Issue for Findings**: File formatted GitHub issues directly from review comments.
 
-### 5. 🐛 Bug Investigator & Root Cause Engine
+### 6. 🐛 Bug Investigator & Root Cause Engine
 - Input error logs, stack traces, or incident reports.
 - AI locates affected files, explains the exact failure mechanics, and drafts verified fix patches and regression tests.
 - **🚀 1-Click Open GitHub Issue**: Structured markdown with reproduction steps and AI tags (`bug`, `ai-investigated`, `p1-high`).
 - **⚡ Auto-Apply Fix & PR Exporter**: Creates dedicated fix branches (`fix/ai-patch-...`), writes patches, and opens PRs.
 - **📥 Download .patch File**: 1-click export of standard Git diff patches.
 
-### 6. 🧪 Test & Documentation Generator
+### 7. 🧪 Test & Documentation Generator
 - **Test Generation**: Automated unit test suites for **Jest, Vitest, PyTest, and Go**.
 - **API Documentation**: Markdown and OpenAPI-compliant endpoint documentation generator.
 
-### 7. 🚀 CI/CD Pipeline Monitor & Action Visualizer
+### 8. 🚀 CI/CD Pipeline Monitor & Action Visualizer
 - Visual pipeline stage tracker (`Lint` ➔ `Unit Tests` ➔ `Integration Tests` ➔ `Security Scan` ➔ `Build`).
 - Formatted log stream with automated **🤖 AI Build Failure Diagnosis**.
 - **📢 1-Click Team Alert**: Broadcast build failure diagnoses directly to Discord and Slack.
 
-### 8. ⚡ Multi-Channel Alert & Webhook Hub (Discord / Slack / Email)
+### 9. ⚡ Multi-Channel Alert & Webhook Hub (Discord / Slack / Email)
 - **Discord Rich Embeds**: Color-coded cards (Critical Red, Warning Amber, Info Cyan) with code blocks and metadata.
 - **Slack Block Kit**: Structured header, section, and action blocks.
 - **Email Digest Gateway**: Formatted HTML notification payloads.
 - **Inbound GitHub Event Simulator**: Test push, pull_request, workflow_run, and issues events.
 
-### 9. 🔌 Model Context Protocol (MCP) Server
+### 10. 🔌 Model Context Protocol (MCP) Server
 - Compliant with the open **Model Context Protocol (MCP)** specification.
-- Exposes **8 Standard Tools** to AI assistants (Claude Desktop, Cursor IDE, Antigravity):
-  - `devsphere_list_repos`, `devsphere_inspect_repo`, `devsphere_get_commits`, `devsphere_query_ai`, `devsphere_review_pr`, `devsphere_investigate_bug`, `devsphere_diagnose_cicd`, `devsphere_dispatch_alert`, `devsphere_create_issue`.
+- Exposes **9 Standard Tools** to AI assistants (Claude Desktop, Cursor IDE, Antigravity):
+  - `devsphere_list_repos`, `devsphere_inspect_repo`, `devsphere_get_commits`, `devsphere_query_ai`, `devsphere_search_code`, `devsphere_review_pr`, `devsphere_investigate_bug`, `devsphere_diagnose_cicd`, `devsphere_dispatch_alert`, `devsphere_create_issue`.
 - **Dual Transport**: `stdio` transport (`node server/mcpServer.js`) and JSON-RPC 2.0 HTTP transport (`/api/mcp/rpc`).
 - **Interactive MCP Playground**: Test tools directly in the browser and copy 1-click agent configs.
 
@@ -194,6 +200,7 @@ devsphere/
         └── components/       # Feature UI components
             ├── RepoHub.jsx
             ├── AskAI.jsx
+            ├── CodeSearch.jsx
             ├── CommitsView.jsx
             ├── CodeReview.jsx
             ├── BugInvestigator.jsx

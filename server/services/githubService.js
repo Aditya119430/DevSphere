@@ -1,5 +1,5 @@
 import { Octokit } from '@octokit/rest';
-import { DEMO_REPOS, DEMO_COMMITS, DEMO_PULL_REQUESTS, DEMO_FILE_TREE } from './mockData.js';
+import { DEMO_REPOS, DEMO_COMMITS, DEMO_PULL_REQUESTS, DEMO_FILE_TREE, DEMO_FILE_CONTENTS } from './mockData.js';
 
 class GitHubService {
   constructor(token) {
@@ -343,6 +343,112 @@ class GitHubService {
         simulated: true,
         error: err.message,
       };
+    }
+  }
+
+  // ─── File Content & Search ───
+  async getFileContent(owner, repo, filePath) {
+    const repoName = repo || owner;
+    if (!this.isLive) {
+      const repoFiles = DEMO_FILE_CONTENTS[repoName] || DEMO_FILE_CONTENTS['auth-service'];
+      const content = repoFiles?.[filePath];
+      if (content !== undefined) {
+        return { path: filePath, content, encoding: 'utf-8', size: Buffer.byteLength(content) };
+      }
+      return { path: filePath, content: `// File ${filePath} exists in repo structure`, encoding: 'utf-8', size: 50 };
+    }
+    try {
+      const { data } = await this.octokit.repos.getContent({ owner, repo: repoName, path: filePath });
+      if (data && data.content) {
+        const decoded = Buffer.from(data.content, 'base64').toString('utf-8');
+        return { path: filePath, content: decoded, encoding: 'utf-8', size: data.size, html_url: data.html_url };
+      }
+      return { path: filePath, content: '', encoding: 'utf-8', size: 0 };
+    } catch (err) {
+      console.error('GitHub API error (getFileContent):', err.message);
+      const repoFiles = DEMO_FILE_CONTENTS[repoName] || DEMO_FILE_CONTENTS['auth-service'];
+      const content = repoFiles?.[filePath] || `// Unable to fetch ${filePath}: ${err.message}`;
+      return { path: filePath, content, encoding: 'utf-8', size: Buffer.byteLength(content), error: err.message };
+    }
+  }
+
+  async searchCode(owner, repo, { query, mode = 'semantic', fileType = '' } = {}) {
+    const repoName = repo || owner || 'auth-service';
+    if (!query) return { matches: [], total: 0 };
+
+    if (!this.isLive) {
+      const repoFiles = DEMO_FILE_CONTENTS[repoName] || DEMO_FILE_CONTENTS['auth-service'];
+      const results = [];
+      const lowerQuery = query.toLowerCase();
+      const terms = lowerQuery.split(/\s+/).filter(Boolean);
+
+      for (const [filePath, content] of Object.entries(repoFiles)) {
+        if (fileType && !filePath.toLowerCase().includes(fileType.toLowerCase())) {
+          continue;
+        }
+
+        const lines = content.split('\n');
+        let matchedLineIndex = -1;
+        let matchScore = 0;
+        let matchedTerms = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+          const lineLower = lines[i].toLowerCase();
+          const lineMatches = terms.filter(t => lineLower.includes(t));
+          if (lineMatches.length > 0) {
+            if (matchedLineIndex === -1 || lineMatches.length > matchedTerms) {
+              matchedLineIndex = i;
+              matchedTerms = lineMatches.length;
+            }
+            matchScore += lineMatches.length * 15;
+          }
+        }
+
+        // Boost score if filename matches term
+        const filenameMatches = terms.filter(t => filePath.toLowerCase().includes(t));
+        matchScore += filenameMatches.length * 30;
+
+        if (matchedLineIndex !== -1 || filenameMatches.length > 0) {
+          const targetLine = matchedLineIndex !== -1 ? matchedLineIndex : 0;
+          const start = Math.max(0, targetLine - 3);
+          const end = Math.min(lines.length - 1, targetLine + 5);
+          const snippet = lines.slice(start, end + 1).join('\n');
+
+          const relevance = Math.min(99, Math.max(65, 70 + matchScore + (filenameMatches.length > 0 ? 10 : 0)));
+
+          results.push({
+            file: filePath,
+            language: 'JavaScript',
+            relevance,
+            lineStart: start + 1,
+            lineEnd: end + 1,
+            matchedLine: targetLine + 1,
+            snippet,
+            fullContent: content,
+          });
+        }
+      }
+
+      results.sort((a, b) => b.relevance - a.relevance);
+      return { matches: results, total: results.length, source: 'demo' };
+    }
+
+    try {
+      const q = `${query}+repo:${owner}/${repoName}${fileType ? `+extension:${fileType.replace('.', '')}` : ''}`;
+      const { data } = await this.octokit.search.code({ q, per_page: 15 });
+      const matches = (data.items || []).map(item => ({
+        file: item.path,
+        language: 'JavaScript',
+        relevance: 90,
+        html_url: item.html_url,
+        snippet: `// Matched in ${item.path}`,
+        lineStart: 1,
+        lineEnd: 20,
+      }));
+      return { matches, total: data.total_count, source: 'github' };
+    } catch (err) {
+      console.error('GitHub API error (searchCode):', err.message);
+      return this.searchCode(null, repoName, { query, mode, fileType });
     }
   }
 

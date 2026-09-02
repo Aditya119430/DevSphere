@@ -2,6 +2,7 @@ const NAV_ITEMS = [
   { section: 'Intelligence' },
   { id: 'repo-hub', icon: '🏠', label: 'Repository Hub' },
   { id: 'ask-ai', icon: '✨', label: 'Ask AI' },
+  { id: 'code-search', icon: '🔎', label: 'Code Search' },
   { id: 'commits', icon: '📝', label: 'Commits' },
   { id: 'code-review', icon: '🔍', label: 'Code Review' },
   { section: 'Tools' },

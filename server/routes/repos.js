@@ -70,5 +70,29 @@ export default function reposRouter(githubService) {
     }
   });
 
+  // GET /api/repos/:repo/content — Get file content (query param ?path=...)
+  router.get('/:repo/content', async (req, res) => {
+    try {
+      const { path: filePath } = req.query;
+      if (!filePath) return res.status(400).json({ error: 'path query parameter is required' });
+      const fileData = await githubService.getFileContent(null, req.params.repo, filePath);
+      res.json({ ...fileData, source: githubService.isLive ? 'github' : 'demo' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // GET /api/repos/:owner/:repo/content — Get file content with owner
+  router.get('/:owner/:repo/content', async (req, res) => {
+    try {
+      const { path: filePath } = req.query;
+      if (!filePath) return res.status(400).json({ error: 'path query parameter is required' });
+      const fileData = await githubService.getFileContent(req.params.owner, req.params.repo, filePath);
+      res.json({ ...fileData, source: githubService.isLive ? 'github' : 'demo' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   return router;
 }

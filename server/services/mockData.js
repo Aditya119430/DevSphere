@@ -441,6 +441,442 @@ const DEMO_FILE_TREE = {
   ],
 };
 
+const DEMO_FILE_CONTENTS = {
+  'auth-service': {
+    'src/services/jwtService.js': `import jwt from 'jsonwebtoken';
+
+const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET || 'devsphere-secret-key-2026';
+const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || 'devsphere-refresh-secret-2026';
+const ACCESS_TOKEN_EXPIRY = '15m';
+const REFRESH_TOKEN_EXPIRY = '7d';
+
+export const generateAccessToken = (user) => {
+  return jwt.sign(
+    {
+      id: user._id || user.id,
+      email: user.email,
+      role: user.role || 'developer',
+      mfaVerified: !!user.mfaVerified,
+    },
+    ACCESS_TOKEN_SECRET,
+    { expiresIn: ACCESS_TOKEN_EXPIRY, algorithm: 'HS256' }
+  );
+};
+
+export const generateRefreshToken = (user) => {
+  return jwt.sign(
+    { id: user._id || user.id, tokenVersion: user.tokenVersion || 1 },
+    REFRESH_TOKEN_SECRET,
+    { expiresIn: REFRESH_TOKEN_EXPIRY, algorithm: 'HS256' }
+  );
+};
+
+export const verifyAccessToken = (token) => {
+  try {
+    return jwt.verify(token, ACCESS_TOKEN_SECRET);
+  } catch (err) {
+    if (err.name === 'TokenExpiredError') {
+      throw new Error('Access token has expired');
+    }
+    throw new Error('Invalid access token');
+  }
+};
+
+export const verifyRefreshToken = (token) => {
+  try {
+    return jwt.verify(token, REFRESH_TOKEN_SECRET);
+  } catch (err) {
+    throw new Error('Refresh token invalid or expired');
+  }
+};`,
+
+    'src/services/refreshTokenService.js': `import RefreshToken from '../models/RefreshToken.js';
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from './jwtService.js';
+
+export const refreshAccessToken = async (oldRefreshToken) => {
+  // Verify token signature first
+  const decoded = verifyRefreshToken(oldRefreshToken);
+
+  // Atomic token rotation using MongoDB findOneAndUpdate
+  // Prevents race conditions where multiple requests use the same token concurrently
+  const stored = await RefreshToken.findOneAndUpdate(
+    {
+      token: oldRefreshToken,
+      revoked: false,
+      expiresAt: { $gt: new Date() },
+    },
+    {
+      $set: { revoked: true, revokedAt: new Date() },
+    },
+    { new: false }
+  );
+
+  if (!stored) {
+    throw new Error('Refresh token already consumed, revoked, or expired');
+  }
+
+  // Generate newly rotated token pair
+  const newAccessToken = generateAccessToken({ id: stored.userId });
+  const newRefreshToken = generateRefreshToken({ id: stored.userId });
+
+  // Store new refresh token in MongoDB
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await RefreshToken.create({
+    userId: stored.userId,
+    token: newRefreshToken,
+    expiresAt,
+  });
+
+  return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+};
+
+export const revokeAllUserTokens = async (userId) => {
+  return RefreshToken.updateMany(
+    { userId, revoked: false },
+    { $set: { revoked: true, revokedAt: new Date() } }
+  );
+};`,
+
+    'src/services/totpService.js': `import speakeasy from 'speakeasy';
+import QRCode from 'qrcode';
+import User from '../models/User.js';
+
+export const generateSecret = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) throw new Error('User not found');
+
+  const secret = speakeasy.generateSecret({
+    name: \`DevSphere:\${user.email}\`,
+    issuer: 'DevSphere Platform',
+    length: 20,
+  });
+
+  const qrCode = await QRCode.toDataURL(secret.otpauth_url);
+
+  // Store temporary unconfirmed secret in MongoDB
+  await User.findByIdAndUpdate(userId, {
+    tempMfaSecret: secret.base32,
+    mfaEnrolledAt: new Date(),
+  });
+
+  // Generate 5 emergency backup codes
+  const backupCodes = Array.from({ length: 5 }, () =>
+    Math.random().toString(36).substring(2, 8).toUpperCase()
+  );
+
+  return {
+    secret: secret.base32,
+    qrCode,
+    backupCodes,
+  };
+};
+
+export const verifyToken = async (userId, token) => {
+  const user = await User.findById(userId);
+  if (!user) throw new Error('User not found');
+
+  const secret = user.mfaSecret || user.tempMfaSecret;
+  if (!secret) return false;
+
+  return speakeasy.totp.verify({
+    secret,
+    encoding: 'base32',
+    token: token.trim(),
+    window: 1, // Allows 1 step (30s) drift window
+  });
+};
+
+export const enableMFA = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user || !user.tempMfaSecret) {
+    throw new Error('No pending MFA enrollment found');
+  }
+
+  user.mfaSecret = user.tempMfaSecret;
+  user.tempMfaSecret = undefined;
+  user.mfaEnabled = true;
+  await user.save();
+};`,
+
+    'src/controllers/totpController.js': `import { generateSecret, verifyToken, enableMFA } from '../services/totpService.js';
+
+export const enrollTOTP = async (req, res) => {
+  try {
+    const { secret, qrCode, backupCodes } = await generateSecret(req.user.id);
+    return res.json({ secret, qrCode, backupCodes });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const verifyTOTP = async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token) return res.status(400).json({ error: 'MFA token is required' });
+
+    const isValid = await verifyToken(req.user.id, token);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Invalid or expired TOTP code' });
+    }
+
+    await enableMFA(req.user.id);
+    return res.json({ mfaEnabled: true, message: 'MFA successfully enabled' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};`,
+
+    'src/middleware/authMiddleware.js': `import { verifyAccessToken } from '../services/jwtService.js';
+
+export const authMiddleware = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required. Missing Bearer token.' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    const payload = verifyAccessToken(token);
+    req.user = payload;
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: err.message || 'Unauthorized' });
+  }
+};
+
+export const requireRole = (role) => (req, res, next) => {
+  if (!req.user || req.user.role !== role) {
+    return res.status(403).json({ error: \`Forbidden: Requires \${role} role\` });
+  }
+  next();
+};`,
+
+    'src/middleware/rateLimitMiddleware.js': `// Rate limiting middleware for sensitive auth endpoints
+const attempts = new Map();
+
+export const authRateLimiter = (options = { windowMs: 15 * 60 * 1000, max: 10 }) => {
+  return (req, res, next) => {
+    const ip = req.ip || req.connection.remoteAddress || 'unknown';
+    const now = Date.now();
+    const clientData = attempts.get(ip) || { count: 0, resetAt: now + options.windowMs };
+
+    if (now > clientData.resetAt) {
+      clientData.count = 0;
+      clientData.resetAt = now + options.windowMs;
+    }
+
+    clientData.count++;
+    attempts.set(ip, clientData);
+
+    if (clientData.count > options.max) {
+      return res.status(429).json({
+        error: 'Too many authentication attempts. Please try again in 15 minutes.',
+        retryAfter: Math.ceil((clientData.resetAt - now) / 1000),
+      });
+    }
+
+    next();
+  };
+};`,
+
+    'src/models/User.js': `import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+
+const userSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    name: { type: String, required: true },
+    role: { type: String, enum: ['developer', 'admin', 'auditor'], default: 'developer' },
+    mfaEnabled: { type: Boolean, default: false },
+    mfaSecret: { type: String, select: false },
+    tempMfaSecret: { type: String, select: false },
+    tokenVersion: { type: Number, default: 1 },
+  },
+  { timestamps: true }
+);
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.passwordHash);
+};
+
+export default mongoose.model('User', userSchema);`,
+
+    'src/models/RefreshToken.js': `import mongoose from 'mongoose';
+
+const refreshTokenSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  token: { type: String, required: true, index: true },
+  revoked: { type: Boolean, default: false, index: true },
+  revokedAt: { type: Date },
+  expiresAt: { type: Date, required: true, index: { expires: '7d' } },
+}, { timestamps: true });
+
+export default mongoose.model('RefreshToken', refreshTokenSchema);`,
+
+    'src/routes/authRoutes.js': `import express from 'express';
+import { login, register } from '../controllers/authController.js';
+import { enrollTOTP, verifyTOTP } from '../controllers/totpController.js';
+import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authRateLimiter } from '../middleware/rateLimitMiddleware.js';
+
+const router = express.Router();
+
+router.post('/login', authRateLimiter({ max: 5, windowMs: 15 * 60 * 1000 }), login);
+router.post('/register', register);
+router.post('/mfa/enroll', authMiddleware, enrollTOTP);
+router.post('/mfa/verify', authMiddleware, authRateLimiter({ max: 6, windowMs: 5 * 60 * 1000 }), verifyTOTP);
+
+export default router;`,
+
+    'src/config/db.js': `import mongoose from 'mongoose';
+
+export const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/devsphere-auth', {
+      autoIndex: true,
+      maxPoolSize: 20,
+    });
+    console.log(\`MongoDB Connected: \${conn.connection.host}\`);
+  } catch (err) {
+    console.error('MongoDB connection error:', err.message);
+    process.exit(1);
+  }
+};`,
+  },
+
+  'payment-gateway': {
+    'src/services/stripeService.js': `import Stripe from 'stripe';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: '2024-11-20',
+});
+
+export const createPaymentIntent = async (amount, currency, customerId, options = {}) => {
+  const intent = await stripe.paymentIntents.create({
+    amount: Math.round(amount * 100), // convert to cents
+    currency: currency.toLowerCase(),
+    customer: customerId,
+    payment_method_types: ['card'],
+    confirm: options.autoConfirm || false,
+    metadata: {
+      orderId: options.orderId || 'ord_demo_982',
+      source: 'devsphere-payment-gateway',
+    },
+  });
+  return intent;
+};
+
+export const capturePayment = async (paymentIntentId) => {
+  return stripe.paymentIntents.capture(paymentIntentId);
+};
+
+export const refundPayment = async (paymentIntentId, amount) => {
+  const refundOptions = { payment_intent: paymentIntentId };
+  if (amount) refundOptions.amount = Math.round(amount * 100);
+  return stripe.refunds.create(refundOptions);
+};`,
+
+    'src/services/webhookHandler.js': `import Stripe from 'stripe';
+import Payment from '../models/Payment.js';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
+export const verifyStripeSignature = (rawBody, signature, endpointSecret) => {
+  try {
+    return stripe.webhooks.constructEvent(rawBody, signature, endpointSecret);
+  } catch (err) {
+    throw new Error(\`Stripe Webhook signature verification failed: \${err.message}\`);
+  }
+};
+
+export const handleStripeEvent = async (event) => {
+  switch (event.type) {
+    case 'payment_intent.succeeded': {
+      const intent = event.data.object;
+      await Payment.findOneAndUpdate(
+        { stripePaymentIntentId: intent.id },
+        { status: 'succeeded', paidAt: new Date() }
+      );
+      break;
+    }
+    case 'payment_intent.payment_failed': {
+      const intent = event.data.object;
+      await Payment.findOneAndUpdate(
+        { stripePaymentIntentId: intent.id },
+        { status: 'failed', failureReason: intent.last_payment_error?.message }
+      );
+      break;
+    }
+  }
+};`,
+
+    'src/models/Payment.js': `import mongoose from 'mongoose';
+
+const paymentSchema = new mongoose.Schema({
+  orderId: { type: String, required: true, index: true },
+  amount: { type: Number, required: true },
+  currency: { type: String, default: 'USD' },
+  status: { type: String, enum: ['pending', 'succeeded', 'failed', 'refunded'], default: 'pending' },
+  stripePaymentIntentId: { type: String, unique: true, sparse: true },
+  customerId: { type: String },
+  failureReason: { type: String },
+  paidAt: { type: Date },
+}, { timestamps: true });
+
+export default mongoose.model('Payment', paymentSchema);`,
+  },
+
+  'ecommerce-api': {
+    'src/services/inventoryService.js': `import Redlock from 'redlock';
+import { redisClient } from '../config/redis.js';
+import Product from '../models/Product.js';
+
+const redlock = new Redlock([redisClient], {
+  driftFactor: 0.01,
+  retryCount: 3,
+  retryDelay: 200,
+  retryJitter: 50,
+});
+
+export const reserveStock = async (productId, quantity) => {
+  const lockKey = \`locks:product:\${productId}\`;
+  const lock = await redlock.acquire([lockKey], 3000);
+
+  try {
+    const product = await Product.findById(productId);
+    if (!product) throw new Error('Product not found');
+    if (product.stock < quantity) {
+      throw new Error(\`Insufficient stock: requested \${quantity}, available \${product.stock}\`);
+    }
+
+    product.stock -= quantity;
+    await product.save();
+    return { success: true, remainingStock: product.stock };
+  } finally {
+    await lock.release();
+  }
+};
+
+export const releaseStock = async (productId, quantity) => {
+  return Product.findByIdAndUpdate(productId, { $inc: { stock: quantity } });
+};`,
+
+    'src/models/Product.js': `import mongoose from 'mongoose';
+
+const productSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true },
+  sku: { type: String, required: true, unique: true },
+  price: { type: Number, required: true },
+  stock: { type: Number, default: 0, min: 0 },
+  category: { type: String, index: true },
+  tags: [String],
+}, { timestamps: true });
+
+export default mongoose.model('Product', productSchema);`,
+  },
+};
+
 export {
   DEMO_REPOS,
   DEMO_COMMITS,
@@ -448,4 +884,6 @@ export {
   DEMO_CICD,
   DEMO_WEBHOOK_EVENTS,
   DEMO_FILE_TREE,
+  DEMO_FILE_CONTENTS,
 };
+

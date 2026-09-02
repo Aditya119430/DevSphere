@@ -3,6 +3,7 @@ import Navbar from './components/Navbar.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import RepoHub from './components/RepoHub.jsx';
 import AskAI from './components/AskAI.jsx';
+import CodeSearch from './components/CodeSearch.jsx';
 import CommitsView from './components/CommitsView.jsx';
 import CodeReview from './components/CodeReview.jsx';
 import BugInvestigator from './components/BugInvestigator.jsx';
@@ -16,6 +17,7 @@ import api from './services/api.js';
 const VIEWS = {
   REPO_HUB: 'repo-hub',
   ASK_AI: 'ask-ai',
+  CODE_SEARCH: 'code-search',
   COMMITS: 'commits',
   CODE_REVIEW: 'code-review',
   BUG_INVESTIGATOR: 'bug-investigator',
@@ -80,6 +82,8 @@ export default function App() {
         return <RepoHub repo={activeRepo} />;
       case VIEWS.ASK_AI:
         return <AskAI repoName={repoName} />;
+      case VIEWS.CODE_SEARCH:
+        return <CodeSearch repoName={repoName} onNavigateView={setActiveView} />;
       case VIEWS.COMMITS:
         return <CommitsView repoName={repoName} />;
       case VIEWS.CODE_REVIEW:

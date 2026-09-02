@@ -111,6 +111,20 @@ export const MCP_TOOLS = [
       required: ['repo', 'title', 'body'],
     },
   },
+  {
+    name: 'devsphere_search_code',
+    description: 'Search repository code using natural language or keywords/regex, returning relevant files, code snippets, line numbers, and semantic explanations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repo: { type: 'string', description: 'Target repository name' },
+        query: { type: 'string', description: 'Natural language search query or symbol name' },
+        mode: { type: 'string', enum: ['semantic', 'exact', 'symbol'], description: 'Search mode (default: semantic)' },
+        fileType: { type: 'string', description: 'Filter by file type or extension (e.g. .js, middleware, controller)' },
+      },
+      required: ['repo', 'query'],
+    },
+  },
 ];
 
 export async function executeMcpTool(name, args = {}, { githubService, aiService }) {
@@ -229,6 +243,36 @@ export async function executeMcpTool(name, args = {}, { githubService, aiService
         labels: args.labels || ['ai-investigated'],
       });
       return { issue };
+    }
+
+    case 'devsphere_search_code': {
+      const mode = args.mode || 'semantic';
+      const { matches, total } = await githubService.searchCode(null, repoName, {
+        query: args.query,
+        mode,
+        fileType: args.fileType || '',
+      });
+      let results = matches;
+      let summary = `Found ${matches.length} matching occurrences in ${repoName}`;
+      if (mode === 'semantic' && matches.length > 0) {
+        const aiResponse = await aiService.searchCodeSemantic(args.query, repoName, matches, { mode });
+        results = aiResponse.results;
+        summary = aiResponse.summary;
+      }
+      return {
+        query: args.query,
+        repo: repoName,
+        total: results.length,
+        summary,
+        matches: results.map(r => ({
+          file: r.file,
+          relevance: r.relevance,
+          lineStart: r.lineStart,
+          lineEnd: r.lineEnd,
+          explanation: r.explanation,
+          snippet: r.snippet,
+        })),
+      };
     }
 
     default:

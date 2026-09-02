@@ -71,5 +71,51 @@ export default function aiRouter(aiService, githubService) {
     }
   });
 
+  // POST /api/ai/search-code — Natural language & semantic code search
+  router.post('/search-code', async (req, res) => {
+    try {
+      const { query, repo, mode = 'semantic', fileType = '' } = req.body;
+      if (!query || !query.trim()) {
+        return res.status(400).json({ error: 'Search query is required' });
+      }
+
+      // Step 1: Search candidate files via githubService (or demo repository fixtures)
+      const { matches, total, source } = await githubService.searchCode(null, repo, { query, mode, fileType });
+
+      // Step 2: If semantic mode, enrich with Gemini AI analysis
+      if (mode === 'semantic' && matches.length > 0) {
+        const aiResponse = await aiService.searchCodeSemantic(query, repo, matches, { mode });
+        return res.json({
+          query,
+          repo,
+          mode,
+          fileType,
+          total: aiResponse.results.length,
+          summary: aiResponse.summary,
+          results: aiResponse.results,
+          source: aiResponse.source || source,
+        });
+      }
+
+      // Exact or symbol match response
+      res.json({
+        query,
+        repo,
+        mode,
+        fileType,
+        total,
+        summary: `Found ${matches.length} matching occurrences in ${repo}`,
+        results: matches.map(m => ({
+          ...m,
+          explanation: `Matched query terms in ${m.file}`,
+        })),
+        source,
+      });
+    } catch (err) {
+      console.error('Code search error:', err.message);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   return router;
 }

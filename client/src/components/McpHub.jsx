@@ -43,7 +43,7 @@ export default function McpHub({ repoName }) {
     if (tool.inputSchema?.properties) {
       Object.keys(tool.inputSchema.properties).forEach(prop => {
         if (prop === 'repo') initialArgs.repo = repoName;
-        else if (prop === 'query') initialArgs.query = 'What changed in auth this week?';
+        else if (prop === 'query') initialArgs.query = tool.name === 'devsphere_search_code' ? 'Where is JWT token expiration configured?' : 'What changed in auth this week?';
         else if (prop === 'bugReport') initialArgs.bugReport = 'JsonWebTokenError: invalid signature at verify.js:75';
         else if (prop === 'channel') initialArgs.channel = 'discord';
         else if (prop === 'severity') initialArgs.severity = 'critical';
