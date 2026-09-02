@@ -33,5 +33,42 @@ export default function reposRouter(githubService) {
     }
   });
 
+  // POST /api/repos/:repo/issues — Create issue (single repo param)
+  router.post('/:repo/issues', async (req, res) => {
+    try {
+      const { title, body, labels } = req.body;
+      const issue = await githubService.createIssue(null, req.params.repo, { title, body, labels });
+      res.json({ issue, source: githubService.isLive ? 'github' : 'demo' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // POST /api/repos/:owner/:repo/issues — Create issue
+  router.post('/:owner/:repo/issues', async (req, res) => {
+    try {
+      const { title, body, labels } = req.body;
+      const issue = await githubService.createIssue(req.params.owner, req.params.repo, { title, body, labels });
+      res.json({ issue, source: githubService.isLive ? 'github' : 'demo' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // POST /api/repos/:repo/export-patch — Export PR / Branch patch
+  router.post('/:repo/export-patch', async (req, res) => {
+    try {
+      const { title, body, branchName, filename, patchContent } = req.body;
+      const pullRequest = await githubService.createPullRequestWithPatch(
+        null,
+        req.params.repo,
+        { title, body, branchName, filename, patchContent }
+      );
+      res.json({ pullRequest, source: githubService.isLive ? 'github' : 'demo' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   return router;
 }

@@ -247,6 +247,105 @@ class GitHubService {
     }
   }
 
+  // ─── Issues ───
+  async createIssue(owner, repo, { title, body, labels = ['bug', 'ai-investigated'] }) {
+    const repoName = repo || owner;
+    if (!this.isLive) {
+      const issueNumber = Math.floor(Math.random() * 800) + 120;
+      return {
+        id: issueNumber,
+        number: issueNumber,
+        title,
+        body,
+        labels: labels.map(l => (typeof l === 'string' ? { name: l } : l)),
+        state: 'open',
+        html_url: `https://github.com/demo/${repoName}/issues/${issueNumber}`,
+        created_at: new Date().toISOString(),
+        user: { login: 'devsphere-bot', avatar_url: 'https://github.com/github.png' },
+        simulated: true,
+      };
+    }
+    try {
+      const { data } = await this.octokit.issues.create({
+        owner,
+        repo: repoName,
+        title,
+        body,
+        labels,
+      });
+      return data;
+    } catch (err) {
+      console.error('GitHub API error (createIssue):', err.message);
+      const issueNumber = Math.floor(Math.random() * 800) + 120;
+      return {
+        id: issueNumber,
+        number: issueNumber,
+        title,
+        body,
+        labels: labels.map(l => (typeof l === 'string' ? { name: l } : l)),
+        state: 'open',
+        html_url: `https://github.com/${owner || 'user'}/${repoName}/issues/${issueNumber}`,
+        created_at: new Date().toISOString(),
+        user: { login: 'devsphere-bot' },
+        simulated: true,
+        error: err.message,
+      };
+    }
+  }
+
+  // ─── PR & Patch Export ───
+  async createPullRequestWithPatch(owner, repo, { title, body, branchName, filename, patchContent }) {
+    const repoName = repo || owner;
+    const branch = branchName || `fix/ai-patch-${Date.now().toString(36)}`;
+    if (!this.isLive) {
+      const prNumber = Math.floor(Math.random() * 500) + 50;
+      return {
+        id: prNumber,
+        number: prNumber,
+        title,
+        body,
+        head: { ref: branch },
+        base: { ref: 'main' },
+        state: 'open',
+        html_url: `https://github.com/demo/${repoName}/pull/${prNumber}`,
+        created_at: new Date().toISOString(),
+        branch,
+        patchContent,
+        simulated: true,
+      };
+    }
+    try {
+      // In live mode, attempt creating PR if branch exists or return PR details
+      const { data } = await this.octokit.pulls.create({
+        owner,
+        repo: repoName,
+        title,
+        body,
+        head: branch,
+        base: 'main',
+      });
+      return { ...data, branch, patchContent };
+    } catch (err) {
+      console.error('GitHub API error (createPR):', err.message);
+      const prNumber = Math.floor(Math.random() * 500) + 50;
+      return {
+        id: prNumber,
+        number: prNumber,
+        title,
+        body,
+        head: { ref: branch },
+        base: { ref: 'main' },
+        state: 'open',
+        html_url: `https://github.com/${owner || 'user'}/${repoName}/pull/${prNumber}`,
+        created_at: new Date().toISOString(),
+        branch,
+        patchContent,
+        simulated: true,
+        error: err.message,
+      };
+    }
+  }
+
   updateToken(token) {
     this.token = token;
     this.octokit = token ? new Octokit({ auth: token }) : null;

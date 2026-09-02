@@ -1678,3 +1678,61 @@ html, body {
 .text-violet { color: var(--accent-violet); }
 .text-amber { color: var(--accent-amber); }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ─── Multi-Channel Integration Hub & Toast ─────────────────────── */
+.integration-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.integration-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+}
+.integration-icon-wrapper {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+.integration-icon-wrapper.discord {
+  background: rgba(88, 101, 242, 0.15);
+  border: 1px solid rgba(88, 101, 242, 0.3);
+}
+.integration-icon-wrapper.slack {
+  background: rgba(224, 30, 90, 0.15);
+  border: 1px solid rgba(224, 30, 90, 0.3);
+}
+.integration-icon-wrapper.email {
+  background: rgba(0, 212, 255, 0.15);
+  border: 1px solid rgba(0, 212, 255, 0.3);
+}
+
+.toast-notification {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  animation: slideIn 0.3s ease;
+}
+.toast-success {
+  background: #064e3b;
+  border: 1px solid #059669;
+  color: #ecfdf5;
+}
+.toast-error {
+  background: #4c0519;
+  border: 1px solid #e11d48;
+  color: #fff1f2;
+}

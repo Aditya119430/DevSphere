@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { section: 'Tools' },
   { id: 'bug-investigator', icon: '🐛', label: 'Bug Investigator' },
   { id: 'test-doc-gen', icon: '🧪', label: 'Tests & Docs' },
+  { id: 'mcp-hub', icon: '🔌', label: 'MCP Server' },
   { section: 'Operations' },
   { id: 'cicd', icon: '🚀', label: 'CI/CD Monitor' },
   { id: 'webhooks', icon: '⚡', label: 'Webhooks' },

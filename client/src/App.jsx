@@ -9,6 +9,7 @@ import BugInvestigator from './components/BugInvestigator.jsx';
 import TestDocGen from './components/TestDocGen.jsx';
 import CicdMonitor from './components/CicdMonitor.jsx';
 import WebhookCenter from './components/WebhookCenter.jsx';
+import McpHub from './components/McpHub.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import api from './services/api.js';
 
@@ -19,6 +20,7 @@ const VIEWS = {
   CODE_REVIEW: 'code-review',
   BUG_INVESTIGATOR: 'bug-investigator',
   TEST_DOC_GEN: 'test-doc-gen',
+  MCP_HUB: 'mcp-hub',
   CICD: 'cicd',
   WEBHOOKS: 'webhooks',
 };
@@ -86,6 +88,8 @@ export default function App() {
         return <BugInvestigator repoName={repoName} />;
       case VIEWS.TEST_DOC_GEN:
         return <TestDocGen repoName={repoName} />;
+      case VIEWS.MCP_HUB:
+        return <McpHub repoName={repoName} />;
       case VIEWS.CICD:
         return <CicdMonitor repoName={repoName} />;
       case VIEWS.WEBHOOKS:

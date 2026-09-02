@@ -19,10 +19,12 @@ const api = {
   // Config
   setConfig: (config) => request('/config', { method: 'POST', body: JSON.stringify(config) }),
 
-  // Repos
+  // Repos & Issues & Patches
   getRepos: () => request('/repos'),
   getRepoDetails: (owner, repo) => request(`/repos/${owner}/${repo}`),
   getFileTree: (owner, repo) => request(`/repos/${owner}/${repo}/tree`),
+  createIssue: (repo, issueData) => request(`/repos/${repo}/issues`, { method: 'POST', body: JSON.stringify(issueData) }),
+  exportPatch: (repo, patchData) => request(`/repos/${repo}/export-patch`, { method: 'POST', body: JSON.stringify(patchData) }),
 
   // Commits
   getCommits: (repo, params = {}) => {
@@ -55,6 +57,14 @@ const api = {
 
   // Integrations
   getIntegrationStatus: () => request('/integrations/status'),
+  updateIntegrationConfig: (config) => request('/integrations/config', { method: 'POST', body: JSON.stringify(config) }),
+  sendNotification: (data) => request('/integrations/notify', { method: 'POST', body: JSON.stringify(data) }),
+  getIntegrationLogs: () => request('/integrations/logs'),
+
+  // MCP Server
+  getMcpTools: () => request('/mcp/tools'),
+  getMcpConfig: () => request('/mcp/config'),
+  callMcpRpc: (rpcData) => request('/mcp/rpc', { method: 'POST', body: JSON.stringify(rpcData) }),
 };
 
 export default api;

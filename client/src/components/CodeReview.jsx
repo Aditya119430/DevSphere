@@ -180,13 +180,61 @@ export default function CodeReview({ repoName }) {
 
           {review && !reviewing && (
             <div className="review-panel">
-              <div className="review-header">
+              <div className="review-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="review-title">
                   🤖 AI Review
                   <span className={`badge ${review.verdict === 'approve' ? 'badge-emerald' : review.verdict === 'request_changes' ? 'badge-rose' : 'badge-amber'}`} style={{ marginLeft: 8 }}>
                     {review.verdict === 'approve' ? '✓ Approved' : review.verdict === 'request_changes' ? '✕ Changes Requested' : '💬 Comment'}
                   </span>
                 </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={async () => {
+                      try {
+                        const issueTitle = `[PR #${selectedPR.number} Findings]: ${selectedPR.title}`;
+                        const commentsList = (review.comments || [])
+                          .map(c => `- **${c.file}:${c.line}**: ${c.body}`)
+                          .join('\n');
+                        const issueBody = `### Review Findings on PR #${selectedPR.number}\n**Verdict:** ${review.verdict}\n\n**Summary:**\n${review.summary}\n\n### Detailed Inline Comments\n${commentsList || 'No inline comments.'}\n\n---\n*Auto-generated from DevSphere AI Code Review*`;
+                        
+                        const res = await api.createIssue(repoName, {
+                          title: issueTitle,
+                          body: issueBody,
+                          labels: ['code-review', 'ai-investigated', 'p2-medium'],
+                        });
+                        alert(`🚀 GitHub Issue #${res.issue.number} created successfully for PR findings!`);
+                      } catch (err) {
+                        alert(`Failed to create issue: ${err.message}`);
+                      }
+                    }}
+                  >
+                    📋 File Issue for Findings
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={async () => {
+                      try {
+                        await api.sendNotification({
+                          channel: 'discord',
+                          title: `PR #${selectedPR.number} Review: ${selectedPR.title}`,
+                          message: review.summary,
+                          severity: review.verdict === 'request_changes' ? 'critical' : 'info',
+                          repo: repoName,
+                          details: {
+                            author: selectedPR.author?.name || 'Contributor',
+                            action: review.verdict === 'request_changes' ? 'Changes requested by AI Reviewer' : 'Approved by AI Reviewer',
+                          },
+                        });
+                        alert('📢 Review summary dispatched to Discord & Slack!');
+                      } catch (err) {
+                        alert(`Failed to send alert: ${err.message}`);
+                      }
+                    }}
+                  >
+                    📢 Broadcast Alert
+                  </button>
+                </div>
               </div>
               <div className="review-body">
                 <div className="review-summary">{review.summary}</div>

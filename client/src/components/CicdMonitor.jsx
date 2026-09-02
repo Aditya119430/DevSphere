@@ -176,9 +176,31 @@ export default function CicdMonitor({ repoName }) {
                           </div>
                         )}
                         {jobAnalysis && (
-                          <div style={{ padding: '12px 12px 12px 26px' }}>
-                            <div style={{ marginBottom: 6 }}>
-                              <span className="badge badge-violet">🤖 AI Diagnosis</span>
+                          <div style={{ padding: '12px 12px 12px 26px', background: 'rgba(255,255,255,0.02)', borderRadius: 6, margin: '8px 0' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <span className="badge badge-violet">🤖 AI Diagnosis & Failure Root Cause</span>
+                              <button
+                                className="btn btn-secondary btn-sm"
+                                onClick={async () => {
+                                  try {
+                                    await api.sendNotification({
+                                      channel: 'discord',
+                                      title: `CI/CD Failure in ${run.name} (#${run.run_number})`,
+                                      message: `Job "${job.name}" failed on branch ${run.head_branch}. AI Diagnostic generated.`,
+                                      severity: 'critical',
+                                      repo: repoName,
+                                      details: {
+                                        action: 'Check CI/CD monitor tab in DevSphere for automated fix patch.',
+                                      },
+                                    });
+                                    alert('📢 CI/CD failure alert dispatched to Discord & Slack!');
+                                  } catch (err) {
+                                    alert(`Failed to send alert: ${err.message}`);
+                                  }
+                                }}
+                              >
+                                📢 Alert Team on Slack/Discord
+                              </button>
                             </div>
                             <div
                               className="ai-response"

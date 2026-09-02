@@ -11,6 +11,14 @@ import aiRouter from './routes/ai.js';
 import cicdRouter from './routes/cicd.js';
 import webhooksRouter from './routes/webhooks.js';
 import integrationsRouter from './routes/integrations.js';
+import mcpRouter from './routes/mcp.js';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDistPath = path.join(__dirname, '../client/dist');
 
 const app = express();
 
@@ -37,16 +45,22 @@ app.get('/api/health', (req, res) => {
 
 // API configuration endpoint
 app.post('/api/config', (req, res) => {
-  const { githubToken, geminiApiKey } = req.body;
+  const { githubToken, geminiApiKey, discordWebhook, slackWebhook, alertEmail } = req.body;
   if (githubToken !== undefined) {
     githubService.updateToken(githubToken);
   }
   if (geminiApiKey !== undefined) {
     aiService.updateApiKey(geminiApiKey);
   }
+  if (discordWebhook !== undefined) config.integrations.discordWebhook = discordWebhook.trim();
+  if (slackWebhook !== undefined) config.integrations.slackWebhook = slackWebhook.trim();
+  if (alertEmail !== undefined) config.integrations.alertEmail = alertEmail.trim();
+
   res.json({
     github: githubService.isLive ? 'live' : 'demo',
     ai: aiService.isLive ? 'live' : 'demo',
+    discord: !!config.integrations.discordWebhook ? 'live' : 'demo',
+    slack: !!config.integrations.slackWebhook ? 'live' : 'demo',
   });
 });
 
@@ -58,6 +72,16 @@ app.use('/api/ai', aiRouter(aiService, githubService));
 app.use('/api/cicd', cicdRouter(githubService, aiService));
 app.use('/api/webhooks', webhooksRouter(webhookService));
 app.use('/api/integrations', integrationsRouter());
+app.use('/api/mcp', mcpRouter(githubService, aiService));
+
+// Static frontend serving in production
+if (fs.existsSync(clientDistPath)) {
+  app.use(express.static(clientDistPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(clientDistPath, 'index.html'));
+  });
+}
 
 // Start server
 const PORT = config.port;

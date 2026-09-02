@@ -3,20 +3,24 @@ import { useState } from 'react';
 export default function SettingsModal({ onSave, onClose, serviceStatus }) {
   const [githubToken, setGithubToken] = useState('');
   const [geminiKey, setGeminiKey] = useState('');
+  const [discordWebhook, setDiscordWebhook] = useState('');
+  const [slackWebhook, setSlackWebhook] = useState('');
 
   const handleSave = () => {
     const config = {};
     if (githubToken) config.githubToken = githubToken;
     if (geminiKey) config.geminiApiKey = geminiKey;
+    if (discordWebhook) config.discordWebhook = discordWebhook;
+    if (slackWebhook) config.slackWebhook = slackWebhook;
     onSave(config);
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">⚙ Settings</div>
+      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+        <div className="modal-title">⚙ Settings & Integrations</div>
         <div className="modal-subtitle">
-          Configure API keys to switch from demo mode to live data.
+          Configure API keys and webhook dispatch channels.
         </div>
 
         <div className="modal-field">
@@ -55,6 +59,32 @@ export default function SettingsModal({ onSave, onClose, serviceStatus }) {
           <div className="text-xs text-muted mt-sm">
             Get from Google AI Studio. Leave empty for demo responses.
           </div>
+        </div>
+
+        <div className="modal-field">
+          <label className="modal-label">
+            Discord Webhook URL
+          </label>
+          <input
+            className="input-field"
+            type="password"
+            placeholder="https://discord.com/api/webhooks/..."
+            value={discordWebhook}
+            onChange={(e) => setDiscordWebhook(e.target.value)}
+          />
+        </div>
+
+        <div className="modal-field">
+          <label className="modal-label">
+            Slack Incoming Webhook URL
+          </label>
+          <input
+            className="input-field"
+            type="password"
+            placeholder="https://hooks.slack.com/services/..."
+            value={slackWebhook}
+            onChange={(e) => setSlackWebhook(e.target.value)}
+          />
         </div>
 
         <div className="modal-actions">
