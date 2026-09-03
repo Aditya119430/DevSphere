@@ -85,8 +85,9 @@ if (fs.existsSync(clientDistPath)) {
 
 // Start server
 const PORT = config.port;
-app.listen(PORT, () => {
-  console.log(`
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`
 ╔══════════════════════════════════════════════════╗
 ║           ◆ DevSphere API Server ◆               ║
 ╠══════════════════════════════════════════════════╣
@@ -94,7 +95,8 @@ app.listen(PORT, () => {
 ║  GitHub:   ${(githubService.isLive ? '● Live API' : '○ Demo Mode').padEnd(37)}║
 ║  AI:       ${(aiService.isLive ? '● Gemini Live' : '○ Demo Mode').padEnd(37)}║
 ╚══════════════════════════════════════════════════╝
-  `);
-});
+    `);
+  });
+}
 
 export default app;
