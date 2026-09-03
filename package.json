@@ -12,7 +12,8 @@
     "install:all": "npm install && cd server && npm install && cd ../client && npm install"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "vite": "^8.2.2"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",
